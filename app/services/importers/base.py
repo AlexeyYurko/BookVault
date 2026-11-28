@@ -22,6 +22,7 @@ from app.services.importers.steps import (
     PublisherResolutionStep,
     TagResolutionStep,
 )
+from app.services.publication_year import parse_publication_year
 
 if TYPE_CHECKING:
     from app.models import Catalog
@@ -37,7 +38,7 @@ class BookMetadata:
     publisher: str | None
     languages: list[str] | None
     tags: list[str] | None
-    published_date: datetime | None
+    published_date: datetime | str | None
     isbn: str | None = None
     original_isbn: str | None = None
 
@@ -114,7 +115,7 @@ class BookImporter:
         )
         return run_pipeline(self.get_pipeline(), ctx)
 
-    def resync(self, store, book) -> bool:
+    def resync(self, store, book) -> bool:  # noqa: PLR0912
         """Re-extract metadata from the file and apply it to an existing record."""
         logger.info("Resyncing metadata for book %s from %s", book.id, self.file_path)
 
@@ -140,6 +141,8 @@ class BookImporter:
             book.original_isbn = ctx.metadata.original_isbn
         if "edition" not in protected:
             book.edition = ctx.edition
+        if "publication_year" not in protected:
+            book.publication_year = parse_publication_year(ctx.metadata.published_date)
         if "language" not in protected:
             book.language = ctx.language
         if "authors" not in protected:

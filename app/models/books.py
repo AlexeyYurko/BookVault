@@ -54,6 +54,7 @@ class Book(Base):
     amazon_url: Mapped[str] = mapped_column(String, nullable=True)
     goodreads_url: Mapped[str] = mapped_column(String, nullable=True)
     edition: Mapped[str] = mapped_column(String, nullable=True)
+    publication_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     publication_name: Mapped[str | None] = mapped_column(String, nullable=True)
     issue_number: Mapped[str | None] = mapped_column(String, nullable=True)
     issue_year: Mapped[int | None] = mapped_column(Integer, nullable=True)

@@ -8,6 +8,7 @@ from typing import Protocol
 import httpx2 as httpx
 
 from app.services.importers.isbn import canonical13, normalize_isbn
+from app.services.publication_year import parse_publication_year
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,7 @@ class BookMetadata:
     isbn: str | None = None
     language_code: str | None = None
     description: str | None = None
+    publication_year: int | None = None
     source: str = ""
     fuzzy: bool = False
 
@@ -96,6 +98,7 @@ class GoogleBooksProvider:
             isbn=identifiers.get("ISBN_13") or identifiers.get("ISBN_10"),
             language_code=normalize_language_code(volume.get("language")),
             description=volume.get("description"),
+            publication_year=parse_publication_year(volume.get("publishedDate")),
             source="Google Books",
         )
 
@@ -139,6 +142,7 @@ class OpenLibraryEditionProvider:
             isbn=isbn,
             language_code=normalize_language_code(language_code),
             description=description,
+            publication_year=parse_publication_year(edition.get("publish_date")),
             source="Open Library",
         )
 
@@ -207,15 +211,22 @@ class MetadataLookup:
         self._providers_factory = providers_factory
 
     def lookup(self, query: str) -> BookMetadata | None:
-        """Return the first provider's metadata for the query, or None."""
+        """Return the first provider's metadata, enriched with a publication year from fallbacks."""
         query = query.strip()
         if not query:
             return None
 
         isbn = normalize_isbn(query)
+        result = None
         with httpx.Client(timeout=TIMEOUT) as client:
             for provider in self._providers_factory(client, isbn):
                 metadata = provider.lookup(query, isbn)
-                if metadata is not None:
-                    return metadata
-        return None
+                if metadata is None:
+                    continue
+                if result is None:
+                    result = metadata
+                elif not result.publication_year and metadata.publication_year:
+                    result.publication_year = metadata.publication_year
+                if result.publication_year:
+                    break
+        return result

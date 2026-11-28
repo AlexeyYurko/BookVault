@@ -128,6 +128,11 @@
                                class="input w-full py-2">
                     </div>
                     <div>
+                        <label for="publication_year" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Publication year</label>
+                        <input id="publication_year" name="publication_year" type="text" inputmode="numeric"
+                               pattern="[0-9]{4}" value="{{ values.publication_year }}" class="input w-full py-2" placeholder="2024">
+                    </div>
+                    <div>
                         <label for="isbn" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">ISBN</label>
                         <div class="flex items-center gap-2">
                             <input id="isbn" name="isbn" type="text" value="{{ values.isbn }}" class="input w-full py-2">

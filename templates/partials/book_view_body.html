@@ -44,6 +44,8 @@
                 {% endif %}
                 <dt class="text-slate-500 dark:text-slate-400">Edition</dt>
                 <dd class="font-medium text-slate-800 dark:text-slate-200">{{ book.edition or '—' }}</dd>
+                <dt class="text-slate-500 dark:text-slate-400">Publication year</dt>
+                <dd class="font-medium text-slate-800 dark:text-slate-200">{{ book.publication_year or '—' }}</dd>
                 <dt class="text-slate-500 dark:text-slate-400">ISBN</dt>
                 <dd class="break-all font-medium text-slate-800 dark:text-slate-200">{{ book.isbn or '—' }}</dd>
                 {% if book.original_isbn %}

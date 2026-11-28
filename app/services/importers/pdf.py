@@ -6,17 +6,31 @@ from threading import Lock
 import pypdfium2 as pdfium
 from PIL import Image
 from PyPDF2 import PdfReader
+from PyPDF2.errors import PdfReadError
 
 from app.config import settings
 from app.services.importers.base import BookImporter, BookMetadata
 from app.services.importers.isbn import canonical13, extract_isbns, normalize_isbn
 from app.services.importers.text_utils import parse_authors
+from app.services.publication_year import parse_publication_year
 
 logger = logging.getLogger(__name__)
 
 MAX_COVER_DIM = 1600
 
 ISBN_SCAN_PAGES = 5
+
+DCTERMS_NAMESPACE = "http://purl.org/dc/terms/"
+PRISM_NAMESPACES = (
+    "http://prismstandard.org/namespaces/1.2/basic/",
+    "http://prismstandard.org/namespaces/basic/2.0/",
+    "http://prismstandard.org/namespaces/basic/2.1/",
+    "http://prismstandard.org/namespaces/basic/3.0/",
+)
+XMP_PUBLICATION_DATE_FIELDS = (
+    *((namespace, "publicationDate") for namespace in PRISM_NAMESPACES),
+    (DCTERMS_NAMESPACE, "issued"),
+)
 
 # PDFium is not thread-safe: concurrent calls corrupt its global state and make
 # document loading fail ("Data format error") or crash the process. Sync is
@@ -99,11 +113,35 @@ class PdfImporter(BookImporter):
             description=description,
             publisher=publisher,
             languages=[language] if language else None,
-            published_date=None,
+            published_date=self._get_publication_date(pdf),
             tags=None,
             isbn=isbns[0] if isbns else None,
             original_isbn=isbns[1] if len(isbns) > 1 else None,
         )
+
+    @staticmethod
+    def _get_publication_date(pdf: PdfReader) -> str | None:
+        try:
+            xmp = pdf.xmp_metadata
+        except PdfReadError as exc:
+            logger.warning("Failed to parse PDF XMP metadata: %s", exc)
+            return None
+        if xmp is None:
+            return None
+
+        for namespace, name in XMP_PUBLICATION_DATE_FIELDS:
+            for node in xmp.get_element("", namespace, name):
+                if node.nodeType == node.ATTRIBUTE_NODE:
+                    value = node.value
+                else:
+                    value = "".join(
+                        child.data
+                        for child in node.childNodes
+                        if child.nodeType in (child.TEXT_NODE, child.CDATA_SECTION_NODE)
+                    )
+                if parse_publication_year(value):
+                    return value
+        return None
 
     def _scan_isbns(self):
         logger.info('Scanning first %d pages for ISBN: %s', ISBN_SCAN_PAGES, self.file.filename)

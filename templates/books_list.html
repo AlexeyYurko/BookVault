@@ -216,8 +216,8 @@
                                                                     {{ book.authors|join(', ', attribute='name') }}{% endif %}</div>
                                                         {% else %}
                                                             <div class="truncate font-serif text-[15px] font-medium leading-5 text-slate-900 dark:text-white">{{ book.title }}</div>
-                                                            {% if book.authors or book.edition %}
-                                                                <div class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{{ book.authors|join(', ', attribute='name') }}{% if book.authors and book.edition %} · {% endif %}{% if book.edition %}{{ book.edition }}{% endif %}</div>
+                                                            {% if book.authors or book.publication_year or book.edition %}
+                                                                <div class="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{{ book.authors|join(', ', attribute='name') }}{% if book.authors and (book.publication_year or book.edition) %} · {% endif %}{% if book.publication_year %}{{ book.publication_year }}{% endif %}{% if book.publication_year and book.edition %} · {% endif %}{% if book.edition %}{{ book.edition }}{% endif %}</div>
                                                             {% endif %}
                                                         {% endif %}
                                                     </a>
