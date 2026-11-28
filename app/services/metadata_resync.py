@@ -24,6 +24,7 @@ FIELD_LABELS = {
     "publisher": "Publisher",
     "tags": "Tags",
     "format": "Format",
+    "publication_year": "Publication year",
 }
 
 

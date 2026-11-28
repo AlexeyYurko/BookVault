@@ -56,8 +56,22 @@ class EpubImporter(BookImporter):
         languages = [language[0] for language in self.book.get_metadata("DC", "language")]
 
         published_date = None
-        with contextlib.suppress(IndexError):
-            published_date = self.book.get_metadata("DC", "date")[0][0]
+        plain_date = None
+        for value, attributes in self.book.get_metadata("DC", "date"):
+            event = next(
+                (
+                    attribute_value
+                    for attribute_name, attribute_value in attributes.items()
+                    if attribute_name.rsplit("}", 1)[-1] in ("event", "opf:event")
+                ),
+                "",
+            ).strip().lower()
+            if event == "publication":
+                published_date = value
+                break
+            if not event and plain_date is None:
+                plain_date = value
+        published_date = published_date or plain_date
 
         description = ''
         with contextlib.suppress(IndexError):

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from app.services.importers.pipeline import PipelineStep
+from app.services.publication_year import parse_publication_year
 
 if TYPE_CHECKING:
     from app.services.importers.context import ImportContext
@@ -26,6 +27,7 @@ class BookCreationStep(PipelineStep):
             edition=ctx.edition,
             isbn=ctx.metadata.isbn,
             original_isbn=ctx.metadata.original_isbn,
+            publication_year=parse_publication_year(ctx.metadata.published_date),
             file_path=ctx.importer.file_path,
             catalog_id=ctx.importer.catalog.id,
             publication_name=getattr(ctx, "book_publication_name", None) or (ctx.metadata.title if getattr(ctx.importer.catalog, "kind", None) == "magazine" else None),

@@ -16,6 +16,7 @@ from app.services.metadata_resync import (
     reset_field_protection,
     resync_book_metadata,
 )
+from app.services.publication_year import MAX_PUBLICATION_YEAR, MIN_PUBLICATION_YEAR
 
 if TYPE_CHECKING:
     from app.models import Author, Catalog, Publisher, Tag
@@ -40,6 +41,7 @@ class EditBookDTO:
     goodreads_url: str
     tags_str: str
     description: str
+    publication_year: str = ""
     publication_name: str = ""
     issue_number: str = ""
     issue_year: str = ""
@@ -53,6 +55,7 @@ class EditValidation:
     isbn: str | None = None
     original_isbn: str | None = None
     language: Language | None = None
+    publication_year: int | None = None
     issue_year: int | None = None
     issue_month: int | None = None
 
@@ -241,6 +244,7 @@ class BookService:
                 "goodreads_url": dto.goodreads_url,
                 "tags": dto.tags_str,
                 "description": dto.description,
+                "publication_year": dto.publication_year,
                 "publication_name": getattr(dto, "publication_name", ""),
                 "issue_number": getattr(dto, "issue_number", ""),
                 "issue_year": getattr(dto, "issue_year", ""),
@@ -261,6 +265,7 @@ class BookService:
             "goodreads_url": book.goodreads_url or "",
             "tags": ", ".join(tag.name for tag in book.tags),
             "description": book.description or "",
+            "publication_year": book.publication_year or "",
             "publication_name": book.publication_name or "",
             "issue_number": book.issue_number or "",
             "issue_year": book.issue_year or "",
@@ -296,6 +301,8 @@ class BookService:
             values["isbn"] = canonical_isbn(metadata.isbn) or metadata.isbn
         if metadata.description:
             values["description"] = metadata.description
+        if metadata.publication_year:
+            values["publication_year"] = metadata.publication_year
         if metadata.language_code in valid_language_codes:
             values["language_code"] = metadata.language_code
         return values
@@ -312,8 +319,18 @@ class BookService:
         if dto.original_isbn.strip() and normalized_original_isbn is None:
             errors.append("Invalid original ISBN.")
 
+        publication_year = None
         issue_year = None
         issue_month = None
+        if dto.publication_year.strip():
+            try:
+                year = int(dto.publication_year.strip())
+                if year < MIN_PUBLICATION_YEAR or year > MAX_PUBLICATION_YEAR:
+                    raise ValueError
+                publication_year = year
+            except ValueError:
+                errors.append("Invalid publication year.")
+
         if getattr(dto, "issue_year", "").strip():
             try:
                 year = int(dto.issue_year.strip())
@@ -336,6 +353,7 @@ class BookService:
             isbn=normalized_book_isbn,
             original_isbn=normalized_original_isbn,
             language=language,
+            publication_year=publication_year,
             issue_year=issue_year,
             issue_month=issue_month,
         )
@@ -361,6 +379,7 @@ class BookService:
                 {tag.name for tag in book.tags},
             ),
             ("format", dto.format.strip() or None, book.format),
+            ("publication_year", validation.publication_year, book.publication_year),
             ("publication_name", getattr(dto, "publication_name", "").strip() or None, book.publication_name),
             ("issue_number", getattr(dto, "issue_number", "").strip() or None, book.issue_number),
             ("issue_year", validation.issue_year, book.issue_year),
@@ -389,6 +408,7 @@ class BookService:
             book.publisher = self.resolve_publisher(dto.publisher_name)
             book.series = self.resolve_series(dto.series_name)
             book.tags = self.resolve_tags(dto.tags_str)
+            book.publication_year = validation.publication_year
             book.publication_name = getattr(dto, "publication_name", "").strip() or None
             book.issue_number = getattr(dto, "issue_number", "").strip() or None
             book.issue_year = validation.issue_year
