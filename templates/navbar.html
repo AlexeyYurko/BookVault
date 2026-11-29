@@ -76,8 +76,10 @@
             <option value="update_tags">Update tags</option>
             <option value="delete">Delete</option>
         </select>
-        <label for="tags-input" class="sr-only">Tags to apply, comma-separated</label>
-        <input type="text" name="tags" id="tags-input" placeholder="Tags (comma-separated)" class="input w-44 py-1">
+        <div id="batch-tags-wrap">
+            <label for="tags-input" class="sr-only">Tags to apply, comma-separated</label>
+            <input type="text" name="tags" id="tags-input" placeholder="Tags (comma-separated)" class="input w-44 py-1">
+        </div>
         <button type="button" id="apply-batch-btn" class="btn btn-primary py-1">Apply</button>
         <button type="button" id="cancel-batch-btn" class="btn btn-secondary py-1">Cancel</button>
         <p id="batch-error" class="hidden w-full text-sm text-red-600 dark:text-red-400" role="alert"></p>

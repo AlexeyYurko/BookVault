@@ -40,11 +40,11 @@
     </summary>
 
     <div class="border-t border-slate-200 p-3 dark:border-slate-700">
-        <ul class="flex flex-wrap gap-3">
+        <ul class="flex flex-nowrap gap-3 overflow-x-auto pb-1">
             {% for book in reading_books %}
                 {% set readable = book.file_path and (book.file_path.lower().endswith('.pdf') or book.file_path.lower().endswith('.epub')) %}
                 {% set pct = ([book.reading_percent|round(0)|int, 100]|min) if book.reading_percent is not none else 0 %}
-                <li class="relative hover:z-10">
+                <li class="relative shrink-0 hover:z-10">
                     <a href="{{ url_for('read_book', book_id=book.id) if readable else url_for('show_book', book_id=book.id) }}"
                        class="group/cover block w-20 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-800 sm:w-24"
                        title="Continue reading {{ book.title }} — {{ pct }}%"
