@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from fastapi import (
     APIRouter,
@@ -57,6 +58,44 @@ EDITION_NOTICES = {
 }
 
 router = APIRouter()
+
+
+def _snapshot_edit_values(book_service: BookServiceDependency, book: Book, snapshot: str) -> dict:
+    """Recover the visible edit form before applying online metadata."""
+    values = book_service.edit_values(book)
+    if not snapshot:
+        return values
+
+    try:
+        parsed = parse_qs(snapshot, keep_blank_values=True, max_num_fields=32)
+    except ValueError:
+        return values
+
+    field_map = {
+        "title": "title",
+        "author_names": "authors",
+        "publisher_name": "publisher",
+        "series_name": "series",
+        "language_code": "language_code",
+        "edition": "edition",
+        "isbn": "isbn",
+        "original_isbn": "original_isbn",
+        "format": "format",
+        "amazon_url": "amazon_url",
+        "goodreads_url": "goodreads_url",
+        "tags_str": "tags",
+        "description": "description",
+        "publication_year": "publication_year",
+        "publication_name": "publication_name",
+        "issue_number": "issue_number",
+        "issue_year": "issue_year",
+        "issue_month": "issue_month",
+        "issue_label": "issue_label",
+    }
+    for form_name, value_name in field_map.items():
+        if form_name in parsed:
+            values[value_name] = parsed[form_name][0]
+    return values
 
 
 @router.get("/search", summary="Search books", status_code=status.HTTP_200_OK)
@@ -213,8 +252,10 @@ def lookup_metadata(
     book: BookDependency,
     book_service: BookServiceDependency,
     query: str = Form(default=""),
+    lookup_snapshot: str = Form(default=""),
 ):
-    result = book_service.lookup_values(book, query)
+    base_values = _snapshot_edit_values(book_service, book, lookup_snapshot)
+    result = book_service.lookup_values(book, query, base_values=base_values)
 
     return templates.TemplateResponse(request, 
         "book_view.html",
@@ -225,6 +266,7 @@ def lookup_metadata(
             "values": result.values,
             "notice": result.notice,
             "error": result.error,
+            "form_dirty": True,
             "edition_siblings": book_service.edition_siblings(book),
             "protected_fields": [FIELD_LABELS[f] for f in (book.manually_updated_fields or []) if f in FIELD_LABELS],
             **book_service.edit_form_context(),
@@ -289,6 +331,7 @@ def update_book(  # noqa: PLR0913
                 "editing": True,
                 "values": book_service.edit_values(book, dto),
                 "error": " ".join(validation.errors),
+                "form_dirty": True,
                 "edition_siblings": book_service.edition_siblings(book),
                 "protected_fields": [FIELD_LABELS[f] for f in (book.manually_updated_fields or []) if f in FIELD_LABELS],
                 **book_service.edit_form_context(),

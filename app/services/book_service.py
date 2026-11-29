@@ -273,11 +273,11 @@ class BookService:
             "issue_label": book.issue_label or "",
         }
 
-    def lookup_values(self, book: Book, query: str) -> LookupResult:
+    def lookup_values(self, book: Book, query: str, base_values: dict | None = None) -> LookupResult:
         query = query.strip() or book.isbn or book.title or ""
         metadata = self.metadata_lookup.lookup(query)
 
-        values = self.edit_values(book)
+        values = dict(base_values) if base_values is not None else self.edit_values(book)
         if metadata is None:
             return LookupResult(values=values, error="No metadata found for the given query.")
 

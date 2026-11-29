@@ -8,7 +8,7 @@
     {% set magazine_title = book.catalog.kind == 'magazine' and (book.publication_name or book.issue_label or book.issue_number) %}
     <div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         {% if editing %}
-            <a href="{{ url_for('show_book', book_id=book.id) }}" data-history-back
+            <a href="{{ url_for('show_book', book_id=book.id) }}" data-history-back data-discard-link
                class="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"
                      stroke-linecap="round" stroke-linejoin="round">
