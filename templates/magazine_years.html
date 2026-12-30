@@ -1,0 +1,41 @@
+{% macro group_content(group) %}
+    <span class="min-w-0">
+        <span class="block truncate font-serif text-[15px] font-medium text-slate-900 dark:text-white">
+            {{ group.publication_name or 'Unknown publication' }}
+        </span>
+        <span class="mt-0.5 block text-sm text-slate-600 dark:text-slate-300">
+            {{ group.issue_year if group.issue_year is not none else 'Year unknown' }}
+        </span>
+    </span>
+    <span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">
+        {{ group.issue_count }} issue{{ 's' if group.issue_count != 1 else '' }}
+    </span>
+{% endmacro %}
+
+<div id="magazine-years"
+     class="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+    <h2 class="sr-only">Publication years</h2>
+    {% if magazine_year_groups %}
+        <ol role="list" class="divide-y divide-slate-100 dark:divide-slate-700/60">
+            {% for group in magazine_year_groups %}
+                <li>
+                    {% set year_url = request.url.include_query_params(
+                        publication_name=group.publication_name or '',
+                        issue_year=group.issue_year if group.issue_year is not none else '',
+                        page=1,
+                        sort_by='publication_name'
+                    ) %}
+                    <a href="{{ year_url }}" hx-get="{{ year_url }}" hx-target="#books-list" hx-push-url="true"
+                       class="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 dark:hover:bg-slate-700/30">
+                        {{ group_content(group) }}
+                    </a>
+                </li>
+            {% endfor %}
+        </ol>
+    {% else %}
+        <div class="flex flex-col items-center justify-center gap-2 p-12 text-center">
+            <p class="text-sm font-medium text-slate-600 dark:text-slate-300">No magazines found</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Try adjusting your filters</p>
+        </div>
+    {% endif %}
+</div>

@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.models import Book, BookSeries
 from app.models.language import Language
-from app.repositories.book_repository import DEFAULT_SORT_BY, DEFAULT_SORT_ORDER, Page
+from app.repositories.book_repository import DEFAULT_SORT_BY, DEFAULT_SORT_ORDER, MagazineYearGroup, Page
 from app.services.importers.isbn import canonical_isbn
 from app.services.metadata_lookup import BookMetadata, MetadataLookup
 from app.services.metadata_resync import (
@@ -115,6 +115,15 @@ class BookService:
             sort_by=sort_by,
             order=order,
         )
+
+    def magazine_year_groups(
+        self,
+        *,
+        query: str | None = None,
+        tags: list[str] | None = None,
+        filters: dict | None = None,
+    ) -> list[MagazineYearGroup]:
+        return self.store.book_repo.magazine_year_groups(query=query, tags=tags, filters=filters)
 
     def get_related_tags(self, tag_names: list[str], catalog_id: int | None = None) -> list[Tag]:
         return self.store.book_repo.get_related_tags(tag_names, catalog_id)

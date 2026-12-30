@@ -122,19 +122,23 @@ def normalize_sort(
     return by, direction
 
 
-FILTER_PARAMS = ("catalog_id", "author", "language", "publisher", "series", "format", "publication_name")
+FILTER_PARAMS = ("catalog_id", "author", "language", "publisher", "series", "format", "publication_name", "issue_year")
 
 
 def extract_filters(params: dict) -> dict:
     filters = {}
     for key in FILTER_PARAMS:
         value = params.get(key)
-        if not value:
+        if value is None:
             continue
-        if key == "catalog_id":
-            catalog_id = _parse_int(value)
-            if catalog_id is not None:
-                filters[key] = catalog_id
+        if not value:
+            if key in {"publication_name", "issue_year"}:
+                filters[key] = ""
+            continue
+        if key in {"catalog_id", "issue_year"}:
+            parsed_value = _parse_int(value)
+            if parsed_value is not None:
+                filters[key] = parsed_value
         else:
             filters[key] = value
     return filters
@@ -215,30 +219,48 @@ def render_catalog(  # noqa: PLR0913
     if filters.get("catalog_id") is not None and filters["catalog_id"] not in {catalog.id for catalog in catalogs}:
         filters.pop("catalog_id")
     catalog_id = filters.get("catalog_id")
+    active_catalog = next((catalog for catalog in catalogs if catalog.id == catalog_id), None)
+    is_magazine_catalog = active_catalog is not None and active_catalog.kind == "magazine"
+    if is_magazine_catalog and request.query_params.get("sort_by") is None:
+        sort_by = "publication_name"
 
-    result = book_service.find_books(
-        query=query,
-        tags=tags,
-        filters=filters,
-        page=page,
-        per_page=per_page,
-        sort_by=sort_by,
-        order=sort_order,
+    show_magazine_years = (
+        is_magazine_catalog and sort_by == "publication_name" and not query and filters.get("issue_year") is None
     )
-    books = result.books
+    if show_magazine_years:
+        magazine_year_groups = book_service.magazine_year_groups(query=query, tags=tags, filters=filters)
+        books = []
+        total = sum(group.issue_count for group in magazine_year_groups)
+        result_page = 1
+    else:
+        magazine_year_groups = []
+        result = book_service.find_books(
+            query=query,
+            tags=tags,
+            filters=filters,
+            page=page,
+            per_page=per_page,
+            sort_by=sort_by,
+            order=sort_order,
+        )
+        books = result.books
+        total = result.total
+        result_page = result.page
 
     if tag_source is TagSource.ALL:
         sidebar_tags = book_service.get_tags_linked_to_books(catalog_id)
     elif tag_source is TagSource.RELATED:
         sidebar_tags = book_service.get_related_tags(tags or [], catalog_id)
     else:
-        sidebar_tags = collect_book_tags(books)
+        sidebar_tags = book_service.get_tags_linked_to_books(catalog_id) if show_magazine_years else collect_book_tags(books)
 
     context = {
         "books": books,
         "tags": sidebar_tags,
         "edition_siblings": book_service.edition_siblings_map(books),
         "active_filters": filters,
+        "show_magazine_years": show_magazine_years,
+        "magazine_year_groups": magazine_year_groups,
         **book_service.filter_context(catalog_id, catalogs=catalogs),
     }
     if reading_shelf:
@@ -249,9 +271,9 @@ def render_catalog(  # noqa: PLR0913
         request,
         context=context,
         route_name=route_name,
-        page=result.page,
+        page=result_page,
         per_page=per_page,
-        total=result.total,
+        total=total,
         sort_by=sort_by,
         sort_order=sort_order,
         route_kwargs=route_kwargs,
