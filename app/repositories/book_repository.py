@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import String, and_, cast, func, or_, select
 from sqlalchemy.orm import joinedload
 
 from app.models import Book, BookSeries, Collection, Tag
@@ -21,6 +21,13 @@ class Page:
     page: int
 
 
+@dataclass(frozen=True)
+class MagazineYearGroup:
+    publication_name: str | None
+    issue_year: int | None
+    issue_count: int
+
+
 def _total_pages(total: int, per_page: int) -> int:
     return max(1, (total + per_page - 1) // per_page) if total else 1
 
@@ -35,6 +42,15 @@ def _order_clause(sort_by: str, order: str):
             ordered = (Book.issue_year.desc().nullslast(), Book.issue_month.desc().nullslast(), Book.issue_number.desc(), Book.added_at.desc())
         else:
             ordered = (Book.issue_year.asc().nullsfirst(), Book.issue_month.asc().nullsfirst(), Book.issue_number.asc(), Book.added_at.asc())
+        return ordered, Book.id.asc()
+    if column_name == "publication_name":
+        publication = Book.publication_name.desc() if direction == "desc" else Book.publication_name.asc()
+        ordered = (
+            publication.nullslast(),
+            Book.issue_year.desc().nullslast(),
+            Book.issue_month.asc().nullslast(),
+            Book.issue_number.asc(),
+        )
         return ordered, Book.id.asc()
     column = getattr(Book, column_name)
     ordered = column.desc() if direction == "desc" else column.asc()
@@ -57,8 +73,41 @@ def _filter_conditions(filters: dict) -> list:
         conditions.append(Book.series.has(BookSeries.name == filters["series"]))
     if filters.get("format"):
         conditions.append(Book.format == filters["format"])
-    if filters.get("publication_name"):
-        conditions.append(Book.publication_name == filters["publication_name"])
+    if "publication_name" in filters:
+        publication_name = filters["publication_name"]
+        condition = (
+            Book.publication_name.is_(None) if publication_name == "" else Book.publication_name == publication_name
+        )
+        conditions.append(condition)
+    if "issue_year" in filters:
+        issue_year = filters["issue_year"]
+        condition = Book.issue_year.is_(None) if issue_year == "" else Book.issue_year == issue_year
+        conditions.append(condition)
+    return conditions
+
+
+def _book_conditions(query: str | None, tags: list[str] | None, filters: dict) -> list:
+    conditions: list = []
+    if query:
+        pattern = f"%{query}%"
+        conditions.append(
+            or_(
+                Book.title.ilike(pattern),
+                Book.isbn.ilike(pattern),
+                Book.description.ilike(pattern),
+                Book.edition.ilike(pattern),
+                Book.authors.any(Author.name.ilike(pattern)),
+                Book.tags.any(Tag.name.ilike(pattern)),
+                Book.publisher.has(Publisher.name.ilike(pattern)),
+                Book.series.has(BookSeries.name.ilike(pattern)),
+                Book.collection.has(Collection.name.ilike(pattern)),
+                Book.publication_name.ilike(pattern),
+                Book.issue_number.ilike(pattern),
+                cast(Book.issue_year, String).ilike(pattern),
+            )
+        )
+    conditions.extend(Book.tags.any(name=name) for name in tags or ())
+    conditions.extend(_filter_conditions(filters))
     return conditions
 
 
@@ -129,25 +178,7 @@ class BookRepository(AbstractRepository):
         sort_by: str = DEFAULT_SORT_BY,
         order: str = DEFAULT_SORT_ORDER,
     ) -> Page:
-        conditions: list = []
-        if query:
-            pattern = f"%{query}%"
-            conditions.append(
-                or_(
-                    Book.title.ilike(pattern),
-                    Book.isbn.ilike(pattern),
-                    Book.description.ilike(pattern),
-                    Book.edition.ilike(pattern),
-                    Book.authors.any(Author.name.ilike(pattern)),
-                    Book.tags.any(Tag.name.ilike(pattern)),
-                    Book.publisher.has(Publisher.name.ilike(pattern)),
-                    Book.series.has(BookSeries.name.ilike(pattern)),
-                    Book.collection.has(Collection.name.ilike(pattern)),
-                )
-            )
-        conditions.extend(Book.tags.any(name=name) for name in tags or ())
-        conditions.extend(_filter_conditions(filters or {}))
-
+        conditions = _book_conditions(query, tags, filters or {})
         where = and_(*conditions) if conditions else None
         count_stmt = select(func.count()).select_from(Book)
         books_stmt = select(Book)
@@ -158,10 +189,36 @@ class BookRepository(AbstractRepository):
         total = self.session.scalar(count_stmt) or 0
         page = max(1, min(page, _total_pages(total, per_page)))
         primary, tiebreaker = _order_clause(sort_by, order)
+        order_clauses = (*primary, tiebreaker) if isinstance(primary, tuple) else (primary, tiebreaker)
         books = self.session.scalars(
-            books_stmt.order_by(primary, tiebreaker).offset((page - 1) * per_page).limit(per_page)
+            books_stmt.order_by(*order_clauses).offset((page - 1) * per_page).limit(per_page)
         ).all()
         return Page(books=books, total=total, page=page)
+
+    def magazine_year_groups(
+        self,
+        *,
+        query: str | None = None,
+        tags: list[str] | None = None,
+        filters: dict | None = None,
+    ) -> list[MagazineYearGroup]:
+        conditions = _book_conditions(query, tags, filters or {})
+        stmt = (
+            select(Book.publication_name, Book.issue_year, func.count(Book.id).label("issue_count"))
+            .group_by(Book.publication_name, Book.issue_year)
+            .order_by(Book.publication_name.asc().nullslast(), Book.issue_year.desc().nullslast())
+        )
+        if conditions:
+            stmt = stmt.where(and_(*conditions))
+        rows = self.session.execute(stmt).all()
+        return [
+            MagazineYearGroup(
+                publication_name=row.publication_name,
+                issue_year=row.issue_year,
+                issue_count=row.issue_count,
+            )
+            for row in rows
+        ]
 
     def reading_shelf(self, limit: int | None = 10) -> tuple[list[Book], int]:
         marked = Book.reading_percent > 0

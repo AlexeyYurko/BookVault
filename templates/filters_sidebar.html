@@ -75,7 +75,9 @@
                 {% if key == 'catalog_id' %}
                     catalog: {{ active_catalog.name if active_catalog else value }}
                 {% elif key == 'publication_name' %}
-                    publication: {{ value }}
+                    publication: {{ value or 'Unknown publication' }}
+                {% elif key == 'issue_year' %}
+                    issue_year: {{ value or 'Year unknown' }}
                 {% else %}
                     {{ key }}: {{ value }}
                 {% endif %}
